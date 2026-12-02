@@ -1101,7 +1101,7 @@ function checkGameOver() {
 // --- Start game event ---
 socket.on('startGame', ({ colorAssignments, firstTurn, roles }) => {
   console.log('startGame received - socket.id:', socket.id, 'colorAssignments:', colorAssignments);
-  
+
   myAssignedColor = colorAssignments ? colorAssignments[socket.id] : myColor;
   myRole = roles ? roles[socket.id] : null;
   if (myAssignedColor) {
@@ -1110,14 +1110,21 @@ socket.on('startGame', ({ colorAssignments, firstTurn, roles }) => {
   sessionStorage.setItem('myAssignedColor', myAssignedColor);
   sessionStorage.setItem('myRole', myRole);
   sessionStorage.setItem('startFirstTurn', firstTurn);
-  
+
   console.log('startGame - myColor:', myColor, 'myAssignedColor:', myAssignedColor);
-  
-  // Update board orientation
-  if (chessBoard3 && myColor) {
-    chessBoard3.orientation(myColor);
+
+  // Update board orientation immediately
+  if (is3DView && chessBoard3 && myColor) {
+    const newOrientation = myColor === 'white' ? 'white' : 'black';
+    console.log('Setting 3D board orientation to:', newOrientation);
+    chessBoard3.orientation(newOrientation);
   }
-  
+  if (!is3DView && chessBoard2D && myColor) {
+    const newOrientation = myColor === 'white' ? 'white' : 'black';
+    console.log('Setting 2D board orientation to:', newOrientation);
+    chessBoard2D.orientation(newOrientation);
+  }
+
   // Ensure gameState is properly initialized
   if (!gameState.board || gameState.board.length === 0) {
     gameState.board = JSON.parse(JSON.stringify(initialBoard));
@@ -1129,7 +1136,7 @@ socket.on('startGame', ({ colorAssignments, firstTurn, roles }) => {
     gameState.history = [];
     gameState.status = null;
   }
-  
+
   // Set myTurn based on actual game state turn (only if myColor is set)
   if (myColor) {
     myTurn = (gameState.turn === (myColor === "white" ? "w" : "b"));
@@ -1290,8 +1297,8 @@ function initGame() {
         // If joining fails, create a new game instead
         createNewGame();
       } else {
-        myColor = res.color || 'black'; // Second player gets black
-        statusElem.textContent = "Joined game!";
+        // Don't set myColor here - it will be set by startGame event
+        statusElem.textContent = "Joined game! Waiting for game to start...";
         // Load game state if available
         if (res && res.gameState) {
           updateFromServer(res.gameState);
@@ -1330,7 +1337,7 @@ function createNewGame() {
         if (res && res.error) {
           statusElem.textContent = res.error;
         } else {
-          myColor = 'white';
+          // Don't set myColor here - it will be set by startGame event
           statusElem.textContent = "Waiting for opponent (share the link!)";
 
           // Load game state if available - this will set myTurn correctly
@@ -1356,6 +1363,24 @@ socket.on('connect', () => {
       }
       if (res && res.gameState) {
         updateFromServer(res.gameState);
+      }
+      // Restore color from sessionStorage if not set by startGame
+      if (!myColor) {
+        const savedColor = sessionStorage.getItem('myAssignedColor');
+        if (savedColor) {
+          myColor = savedColor;
+          myAssignedColor = savedColor;
+          // Update board orientation
+          if (is3DView && chessBoard3) {
+            const newOrientation = myColor === 'white' ? 'white' : 'black';
+            chessBoard3.orientation(newOrientation);
+          }
+          if (!is3DView && chessBoard2D) {
+            const newOrientation = myColor === 'white' ? 'white' : 'black';
+            chessBoard2D.orientation(newOrientation);
+          }
+          renderBoard();
+        }
       }
     });
   }
